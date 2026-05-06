@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-Voting OSIS | SMK Swasta Pencawan Medan</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    </style>
+</head>
+<body class="bg-white text-black selection:bg-black selection:text-white">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useCallback } = React;
+
+        // Mock Data Awal untuk simulasi karena tidak ada backend PHP di lingkungan ini
+        const INITIAL_CANDIDATES = [
+            { id: 1, name: "Kandidat Paslon 01", class: "XII RPL 1", vision: "Mewujudkan sekolah digital.", mission: "Membangun lab komputer modern.", votes: 12 },
+            { id: 2, name: "Kandidat Paslon 02", class: "XI TKJ 2", vision: "Sekolah ramah lingkungan.", mission: "Program penghijauan sekolah.", votes: 8 }
+        ];
+
+        const INITIAL_VOTERS = [
+            { id: 1, nis: "admin", name: "Administrator", status: "Belum Memilih" },
+            { id: 2, nis: "2024001", name: "Budi Santoso", status: "Belum Memilih" },
+            { id: 3, nis: "2024002", name: "Siti Aminah", status: "Sudah Memilih" }
+        ];
+
+        const Icon = ({ name }) => {
+            const icons = {
+                trash: "🗑️", plus: "➕", check: "✅", chart: "📊", user: "👤", alert: "⚠️"
+            };
+            return <span>{icons[name] || "•"}</span>;
+        };
+
+        function App() {
+            const [user, setUser] = useState(null);
+            const [view, setView] = useState('landing');
+            const [candidates, setCandidates] = useState(INITIAL_CANDIDATES);
+            const [voters, setVoters] = useState(INITIAL_VOTERS);
+            const [showModal, setShowModal] = useState(false);
+            const [modalType, setModalType] = useState('candidate');
+            const [hasVoted, setHasVoted] = useState(false);
+            const [isLoading, setIsLoading] = useState(false);
+
+            // Simulasi sinkronisasi data (menggantikan fetch ke api.php)
+            const fetchData = useCallback(() => {
+                // Dalam aplikasi nyata, ini akan memanggil API
+                console.log("Data disinkronkan dari state lokal.");
+            }, []);
+
+            useEffect(() => {
+                fetchData();
+            }, [fetchData]);
+
+            // Login Logic
+            const handleLogin = (role, identifier, password) => {
+                if (role === 'admin') {
+                    if ((identifier === 'admin' && password === 'admin123') || (identifier === 'justlens' && password === 'gandrung14')) {
+                        setUser({ role: 'admin', name: identifier });
+                        setView('admin');
+                    } else {
+                        alert("Kredensial Admin Salah!");
+                    }
+                } else {
+                    const found = voters.find(v => v.nis === identifier);
+                    if (!found) return alert("NIS tidak terdaftar!");
+                    if (found.status === 'Sudah Memilih') return alert("Anda sudah memilih.");
+                    
+                    setUser({ role: 'voter', id: identifier, name: found.name });
+                    setView('dashboard');
+                }
+            };
+
+            // Voting Logic
+            const castVote = async (candidateId) => {
+                if (!confirm("Konfirmasi pilihan Anda?")) return;
+                setIsLoading(true);
+                
+                // Simulasi delay jaringan
+                setTimeout(() => {
+                    setCandidates(prev => prev.map(c => 
+                        c.id === candidateId ? { ...c, votes: (parseInt(c.votes) || 0) + 1 } : c
+                    ));
+                    setVoters(prev => prev.map(v => 
+                        v.nis === user.id ? { ...v, status: 'Sudah Memilih' } : v
+                    ));
+                    setHasVoted(true);
+                    setIsLoading(false);
+                }, 800);
+            };
+
+            // Tambah Data Logic
+            const handleAddSubmit = () => {
+                const id = Date.now();
+                setIsLoading(true);
+
+                setTimeout(() => {
+                    if (modalType === 'voter') {
+                        const newVoter = {
+                            id,
+                            nis: document.getElementById('m_nis').value,
+                            name: document.getElementById('m_name').value,
+                            status: 'Belum Memilih'
+                        };
+                        setVoters(prev => [...prev, newVoter]);
+                    } else {
+                        const newCand = {
+                            id,
+                            name: document.getElementById('c_name').value,
+                            class: document.getElementById('c_class').value,
+                            vision: document.getElementById('c_vision').value,
+                            mission: document.getElementById('c_mission').value,
+                            votes: 0
+                        };
+                        setCandidates(prev => [...prev, newCand]);
+                    }
+                    setShowModal(false);
+                    setIsLoading(false);
+                }, 500);
+            };
+
+            const deleteData = (type, id) => {
+                if (!confirm("Hapus data permanen?")) return;
+                if (type === 'candidate') {
+                    setCandidates(prev => prev.filter(c => c.id !== id));
+                } else {
+                    setVoters(prev => prev.filter(v => v.id !== id));
+                }
+            };
+
+            // UI Components
+            const Navbar = () => (
+                <nav className="bg-white border-b-2 border-black px-6 py-4 flex justify-between items-center sticky top-0 z-[60]">
+                    <div className="flex items-center gap-3 cursor-pointer" onClick={() => setView('landing')}>
+                        <div className="w-10 h-10 bg-black rounded-lg flex items-center justify-center text-white font-black">P</div>
+                        <div>
+                            <p className="font-black text-black leading-none text-sm uppercase">E-Voting</p>
+                            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest italic">SMK Pencawan</p>
+                        </div>
+                    </div>
+                    {user && (
+                        <div className="flex items-center gap-4">
+                            <span className="hidden sm:block text-[10px] font-black uppercase text-gray-400 tracking-tighter italic">Halo, {user.name}</span>
+                            <button onClick={() => {setUser(null); setView('landing'); setHasVoted(false);}} className="text-[10px] font-black uppercase border-2 border-black px-4 py-2 hover:bg-black hover:text-white transition">Logout</button>
+                        </div>
+                    )}
+                </nav>
+            );
+
+            return (
+                <div className="min-h-screen flex flex-col bg-white">
+                    <Navbar />
+                    
+                    <main className="flex-1">
+                        {view === 'landing' && (
+                            <div className="max-w-4xl mx-auto py-32 px-6 text-center">
+                                <h1 className="text-7xl md:text-9xl font-black italic uppercase tracking-tighter mb-8 leading-none">Pencawan <br/><span className="text-gray-100" style={{WebkitTextStroke: '2px black'}}>Digital Vote.</span></h1>
+                                <p className="text-xl text-gray-500 mb-12 max-w-xl mx-auto font-medium italic">Skripsi: Implementasi E-Voting berbasis Cloud Azure di SMK Swasta Pencawan Medan.</p>
+                                <div className="flex flex-col sm:flex-row justify-center gap-6">
+                                    <button onClick={() => setView('login')} className="bg-black text-white px-12 py-5 rounded-2xl font-black uppercase text-sm shadow-2xl hover:scale-105 transition">Masuk Bilik Suara</button>
+                                    <button onClick={() => setView('result')} className="bg-white border-2 border-black text-black px-12 py-5 rounded-2xl font-black uppercase text-sm hover:bg-black hover:text-white transition">Quick Count</button>
+                                </div>
+                            </div>
+                        )}
+
+                        {view === 'login' && (
+                            <div className="max-w-md mx-auto my-20 p-10 bg-white border-2 border-black rounded-[3rem] shadow-[20px_20px_0px_0px_rgba(0,0,0,1)]">
+                                <h2 className="text-3xl font-black italic uppercase text-center mb-10 tracking-tighter">Login Pemilih</h2>
+                                <div className="space-y-4">
+                                    <input type="text" id="login_id" placeholder="Masukkan NIS / Username" className="w-full p-4 border-2 border-black rounded-xl font-bold text-sm bg-gray-50" />
+                                    <input type="password" id="login_pw" placeholder="Password (Khusus Admin)" className="w-full p-4 border-2 border-black rounded-xl font-bold text-sm bg-gray-50" />
+                                    <div className="flex gap-2">
+                                        <button onClick={() => handleLogin('voter', document.getElementById('login_id').value)} className="flex-1 bg-black text-white py-4 rounded-xl font-black uppercase text-[10px] tracking-widest">Siswa</button>
+                                        <button onClick={() => handleLogin('admin', document.getElementById('login_id').value, document.getElementById('login_pw').value)} className="flex-1 border-2 border-black py-4 rounded-xl font-black uppercase text-[10px] tracking-widest">Admin</button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {view === 'admin' && (
+                            <div className="max-w-6xl mx-auto py-12 px-6">
+                                <div className="flex justify-between items-end mb-10 border-b-4 border-black pb-6">
+                                    <h2 className="text-4xl font-black italic uppercase tracking-tighter">Panel Kontrol Database</h2>
+                                    <div className="flex gap-4">
+                                        <button onClick={() => {setModalType('voter'); setShowModal(true)}} className="bg-black text-white px-6 py-3 rounded-xl font-black uppercase text-[10px] tracking-widest">+ Siswa</button>
+                                        <button onClick={() => {setModalType('candidate'); setShowModal(true)}} className="border-2 border-black px-6 py-3 rounded-xl font-black uppercase text-[10px] tracking-widest">+ Paslon</button>
+                                    </div>
+                                </div>
+                                
+                                <div className="grid md:grid-cols-2 gap-10">
+                                    <section className="bg-white border-2 border-black p-8 rounded-[2rem]">
+                                        <h3 className="font-black uppercase italic mb-6">Daftar Pemilih ({voters.length})</h3>
+                                        <div className="space-y-4 max-h-[400px] overflow-y-auto pr-2">
+                                            {voters.map(v => (
+                                                <div key={v.id} className="flex justify-between items-center p-4 bg-gray-50 rounded-xl border border-gray-100">
+                                                    <div>
+                                                        <p className="font-black text-xs">{v.nis}</p>
+                                                        <p className="text-[10px] font-bold text-gray-400 uppercase">{v.name}</p>
+                                                    </div>
+                                                    <div className="flex items-center gap-3">
+                                                        <span className={`text-[8px] font-black uppercase px-2 py-1 rounded ${v.status === 'Sudah Memilih' ? 'bg-black text-white' : 'bg-gray-200 text-gray-400'}`}>{v.status || 'Belum'}</span>
+                                                        <button onClick={() => deleteData('voter', v.id)} className="text-red-500 text-xs"><Icon name="trash" /></button>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </section>
+
+                                    <section className="bg-white border-2 border-black p-8 rounded-[2rem]">
+                                        <h3 className="font-black uppercase italic mb-6">Kandidat Terdaftar</h3>
+                                        <div className="space-y-4">
+                                            {candidates.map(c => (
+                                                <div key={c.id} className="flex justify-between items-center p-4 border-2 border-black rounded-xl">
+                                                    <div>
+                                                        <p className="font-black text-sm uppercase">{c.name}</p>
+                                                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{c.class} • {c.votes} Suara</p>
+                                                    </div>
+                                                    <button onClick={() => deleteData('candidate', c.id)} className="bg-gray-100 p-2 rounded-lg text-red-500 hover:bg-red-500 hover:text-white transition"><Icon name="trash" /></button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </section>
+                                </div>
+                            </div>
+                        )}
+
+                        {view === 'dashboard' && (
+                            <div className="max-w-6xl mx-auto py-16 px-6 text-center">
+                                <h2 className="text-5xl font-black italic uppercase tracking-tighter mb-16 underline decoration-4 underline-offset-8">Surat Suara Digital</h2>
+                                {hasVoted ? (
+                                    <div className="max-w-lg mx-auto border-4 border-black p-16 rounded-[4rem] bg-white shadow-[20px_20px_0px_0px_rgba(0,0,0,1)]">
+                                        <div className="text-6xl mb-6">✅</div>
+                                        <h3 className="text-3xl font-black uppercase italic mb-4">Berhasil!</h3>
+                                        <p className="text-gray-500 font-medium mb-10 italic">Suara Anda untuk pemilihan Ketua OSIS SMK Pencawan telah tercatat di sistem cloud.</p>
+                                        <button onClick={() => setView('result')} className="w-full bg-black text-white py-4 rounded-xl font-black uppercase text-xs">Cek Hasil</button>
+                                    </div>
+                                ) : (
+                                    <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+                                        {candidates.map((c, i) => (
+                                            <div key={c.id} className="bg-white border-2 border-black rounded-[3rem] p-8 flex flex-col text-left group hover:shadow-[15px_15px_0px_0px_rgba(0,0,0,1)] transition-all">
+                                                <span className="text-6xl font-black text-gray-100 group-hover:text-black transition-colors">0{i+1}</span>
+                                                <h3 className="text-2xl font-black uppercase tracking-tight mt-4 mb-1">{c.name}</h3>
+                                                <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-6 italic">{c.class}</p>
+                                                <div className="flex-1 mb-10">
+                                                    <p className="text-[10px] font-black uppercase text-gray-300 mb-2 italic">Visi Pasangan</p>
+                                                    <p className="text-gray-700 italic text-sm leading-relaxed">"{c.vision}"</p>
+                                                </div>
+                                                <button onClick={() => castVote(c.id)} disabled={isLoading} className="w-full bg-black text-white py-5 rounded-2xl font-black uppercase text-xs tracking-widest transition-all active:scale-95 disabled:opacity-50">
+                                                    {isLoading ? 'Processing...' : 'Pilih Kandidat'}
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {view === 'result' && (
+                            <div className="max-w-3xl mx-auto py-20 px-6">
+                                <h2 className="text-5xl font-black text-center italic uppercase tracking-tighter mb-16">Quick Count</h2>
+                                <div className="space-y-12 bg-white border-2 border-black p-12 rounded-[3rem]">
+                                    {candidates.map(c => {
+                                        const total = candidates.reduce((s, x) => s + parseInt(x.votes || 0), 0);
+                                        const pct = total === 0 ? 0 : Math.round((c.votes/total)*100);
+                                        return (
+                                            <div key={c.id}>
+                                                <div className="flex justify-between items-end mb-4">
+                                                    <span className="font-black text-xl uppercase italic leading-none">{c.name}</span>
+                                                    <span className="font-black text-4xl leading-none">{pct}%</span>
+                                                </div>
+                                                <div className="h-6 bg-gray-100 rounded-full border border-gray-200 overflow-hidden">
+                                                    <div className="h-full bg-black transition-all duration-1000" style={{width: `${pct}%`}}></div>
+                                                </div>
+                                                <p className="text-right text-[10px] font-black text-gray-400 mt-2 uppercase tracking-widest">{c.votes} Suara Masuk</p>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                                <button onClick={() => setView('landing')} className="w-full mt-12 text-gray-400 font-black uppercase text-[10px] tracking-widest hover:text-black">Kembali ke Beranda</button>
+                            </div>
+                        )}
+                    </main>
+
+                    {showModal && (
+                        <div className="fixed inset-0 bg-black/90 backdrop-blur-md flex items-center justify-center p-6 z-[100]">
+                            <div className="bg-white p-12 rounded-[3.5rem] w-full max-w-md border-4 border-black">
+                                <h3 className="text-3xl font-black italic uppercase tracking-tighter mb-8">Data Baru</h3>
+                                <div className="space-y-4">
+                                    {modalType === 'voter' ? (
+                                        <>
+                                            <input className="w-full p-4 border-2 border-black rounded-xl font-bold uppercase text-sm" placeholder="NIS" id="m_nis" />
+                                            <input className="w-full p-4 border-2 border-black rounded-xl font-bold uppercase text-sm" placeholder="Nama Lengkap" id="m_name" />
+                                        </>
+                                    ) : (
+                                        <>
+                                            <input className="w-full p-4 border-2 border-black rounded-xl font-bold uppercase text-sm" placeholder="Nama Pasangan" id="c_name" />
+                                            <input className="w-full p-4 border-2 border-black rounded-xl font-bold uppercase text-sm" placeholder="Kelas" id="c_class" />
+                                            <textarea className="w-full p-4 border-2 border-black rounded-xl font-bold text-sm h-20" placeholder="Visi" id="c_vision" />
+                                            <textarea className="w-full p-4 border-2 border-black rounded-xl font-bold text-sm h-20" placeholder="Misi" id="c_mission" />
+                                        </>
+                                    )}
+                                    <button 
+                                        onClick={handleAddSubmit} 
+                                        disabled={isLoading}
+                                        className="w-full bg-black text-white py-5 rounded-xl font-black uppercase text-xs tracking-widest mt-4 shadow-xl disabled:opacity-50"
+                                    >
+                                        {isLoading ? 'Menyimpan...' : 'Simpan Data'}
+                                    </button>
+                                    <button onClick={() => setShowModal(false)} className="w-full text-gray-400 text-[10px] font-black uppercase mt-2 tracking-widest">Batal</button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    <footer className="py-12 border-t border-gray-100 text-center bg-white">
+                        <p className="text-[10px] font-black uppercase tracking-[0.4em] text-gray-300 italic">SMK Swasta Pencawan Medan • © 2024 Skripsi Sistem Informasi</p>
+                    </footer>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
